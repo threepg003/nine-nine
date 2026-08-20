@@ -62,22 +62,42 @@ function load(key, fallback) {
 
 /* ---------------- 语音朗读 ---------------- */
 
-function speak(text) {
-  if (!settings.voice || !("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = "zh-CN";
-  const zhVoice = speechSynthesis.getVoices().find(function (v) {
-    return /^zh(-|_)/i.test(v.lang);
-  });
-  if (zhVoice) u.voice = zhVoice;
-  u.rate = 1.7;
-  speechSynthesis.speak(u);
+// 缓存语音列表：安卓上 getVoices() 是异步加载的，首次可能为空
+let cachedVoices = [];
+
+function loadVoices() {
+  if (!("speechSynthesis" in window)) return;
+  cachedVoices = speechSynthesis.getVoices();
 }
 
-// 部分浏览器语音列表异步加载
+function speak(text) {
+  if (!settings.voice || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-CN";
+    u.rate = 1.7;
+    // 有可用的中文语音才显式指定，避免指定不兼容 voice 导致无声
+    const zhVoice = cachedVoices.find(function (v) {
+      return /^zh(-|_)/i.test(v.lang);
+    });
+    if (zhVoice) u.voice = zhVoice;
+    // 安卓上 cancel() 后立即 speak() 可能被吞，加短延时再朗读
+    setTimeout(function () {
+      try {
+        speechSynthesis.resume();
+        speechSynthesis.speak(u);
+      } catch (e) { /* 忽略朗读异常 */ }
+    }, 60);
+  } catch (e) { /* 忽略朗读异常 */ }
+}
+
 if ("speechSynthesis" in window) {
-  speechSynthesis.onvoiceschanged = function () {};
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
+  // 部分机型语音列表加载很慢，多等几次
+  setTimeout(loadVoices, 300);
+  setTimeout(loadVoices, 1000);
 }
 
 /* ---------------- 音效（Web Audio 生成，无外部文件） ---------------- */
