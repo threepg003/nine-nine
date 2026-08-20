@@ -235,6 +235,7 @@ const endEmojiEl = $("endEmoji");
 const endTitleEl = $("endTitle");
 const endStarsEl = $("endStars");
 const endDetailEl = $("endDetail");
+const endPraiseEl = $("endPraise");
 
 const soundToggle = $("soundToggle");
 const voiceToggle = $("voiceToggle");
@@ -460,9 +461,11 @@ function showEnd() {
   renderStarCount();
   renderStats();
 
+  endPraiseEl.classList.add("hidden");
   if (stars === 3) {
     endEmojiEl.textContent = "🏆";
     endTitleEl.textContent = "太棒了！全对！";
+    endPraiseEl.classList.remove("hidden");
   } else if (stars === 2) {
     endEmojiEl.textContent = "🌟";
     endTitleEl.textContent = "真不错，继续加油！";
