@@ -70,13 +70,14 @@ body {
 /* ---------- Tab 切换 ---------- */
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin: 14px 0 18px;
 }
 
 .tab-btn {
-  font-size: 1.2rem;
+  position: relative;
+  font-size: 1.05rem;
   font-weight: 700;
   padding: 14px 0;
   border: none;
@@ -95,6 +96,23 @@ body {
   background: var(--primary);
   color: #fff;
   box-shadow: var(--shadow);
+}
+
+/* 错题角标 */
+.badge {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  min-width: 20px;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-align: center;
 }
 
 /* ---------- 面板 ---------- */
@@ -510,6 +528,10 @@ body {
 
   .quiz-question {
     font-size: 3.2rem;
+  }
+
+  .tab-btn {
+    font-size: 1.15rem;
   }
 }
 

@@ -44,8 +44,11 @@ const DEFAULT_SETTINGS = {
 
 const DEFAULT_STATS = { correct: 0, total: 0, stars: 0 };
 
+const MISTAKE_LIMIT = 50;   // 错题本上限
+
 let settings = load("nineNineSettings", DEFAULT_SETTINGS);
 let stats = load("nineNineStats", DEFAULT_STATS);
+let mistakes = loadMistakes();
 
 function save(key, obj) {
   try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) { /* 忽略 */ }
@@ -57,6 +60,62 @@ function load(key, fallback) {
     return raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
   } catch (e) {
     return Object.assign({}, fallback);
+  }
+}
+
+function loadMistakes() {
+  try {
+    const raw = localStorage.getItem("mistakes");
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveMistakes() {
+  save("mistakes", mistakes);
+}
+
+// 超过上限时，保留"错误次数多 + 最近答错"的条目
+function trimMistakes() {
+  if (mistakes.length <= MISTAKE_LIMIT) return;
+  mistakes.sort(function (p, q) {
+    if (q.wrongCount !== p.wrongCount) return q.wrongCount - p.wrongCount;
+    return q.lastWrongAt - p.lastWrongAt;
+  });
+  mistakes = mistakes.slice(0, MISTAKE_LIMIT);
+}
+
+// 记录一道错题（以"被乘数×乘数"去重，内部规范化保证唯一）
+function recordMistake(a, b, ans) {
+  const x = Math.min(a, b);
+  const y = Math.max(a, b);
+  const key = x + "x" + y;
+  const now = Date.now();
+  const idx = mistakes.findIndex(function (m) { return m.key === key; });
+  if (idx >= 0) {
+    mistakes[idx].wrongCount++;
+    mistakes[idx].lastWrongAt = now;
+  } else {
+    mistakes.push({
+      key: key, a: x, b: y, expression: x + " × " + y, answer: x * y,
+      wrongCount: 1, firstWrongAt: now, lastWrongAt: now
+    });
+    trimMistakes();
+  }
+  saveMistakes();
+  renderMistakeBadge();
+}
+
+function renderMistakeBadge() {
+  const badge = $("mistakeBadge");
+  if (!badge) return;
+  if (mistakes.length > 0) {
+    badge.textContent = mistakes.length > 99 ? "99+" : String(mistakes.length);
+    badge.classList.remove("hidden");
+  } else {
+    badge.classList.add("hidden");
   }
 }
 
@@ -184,6 +243,25 @@ const numRow = $("numRow");
 const statsBox = $("statsBox");
 const resetBtn = $("resetBtn");
 
+const mistakeStart = $("mistakeStart");
+const mistakeHint = $("mistakeHint");
+const mistakeStartBtn = $("mistakeStartBtn");
+const clearMistakesBtn = $("clearMistakesBtn");
+const mistakePlay = $("mistakePlay");
+const mistakeIndexEl = $("mistakeIndex");
+const mistakeScoreEl = $("mistakeScore");
+const mistakeQuestionEl = $("mistakeQuestion");
+const mistakeOptionsEl = $("mistakeOptions");
+const mistakeFeedbackEl = $("mistakeFeedback");
+const mistakeNextWrap = $("mistakeNextWrap");
+const mistakeNextBtn = $("mistakeNextBtn");
+const mistakeEnd = $("mistakeEnd");
+const mistakeEndEmojiEl = $("mistakeEndEmoji");
+const mistakeEndTitleEl = $("mistakeEndTitle");
+const mistakeEndStarsEl = $("mistakeEndStars");
+const mistakeEndDetailEl = $("mistakeEndDetail");
+const mistakeAgainBtn = $("mistakeAgainBtn");
+
 /* ---------------- Tab 切换 ---------------- */
 
 tabs.addEventListener("click", function (e) {
@@ -197,6 +275,7 @@ tabs.addEventListener("click", function (e) {
     p.classList.remove("active");
   });
   $("panel-" + btn.dataset.tab).classList.add("active");
+  if (btn.dataset.tab === "mistakes") renderMistakeStart();
 });
 
 /* ---------------- 学习模式 ---------------- */
@@ -357,6 +436,7 @@ function onAnswer(btn, val, q) {
   } else {
     playWrong();
     btn.classList.add("wrong");
+    recordMistake(q.a, q.b, q.ans);
     quizFeedbackEl.textContent = "❌ 没关系，" + q.a + " × " + q.b + " = " + q.ans + "（" + verse.cn + "）";
     quizFeedbackEl.className = "quiz-feedback bad";
     speak(q.a + " 乘 " + q.b + " 等于 " + q.ans + "，口诀是 " + verse.cn + "。");
@@ -510,6 +590,180 @@ resetBtn.addEventListener("click", function () {
   playClick();
 });
 
+/* ---------------- 错题练习 ---------------- */
+
+let mQuestions = [];   // [{a,b,ans,key,options:[...]}]
+let mIndex = 0;        // 当前第几题（0 起）
+let mCorrect = 0;      // 答对数
+let mAnswered = false; // 当前题是否已作答
+
+function renderMistakeStart() {
+  mistakePlay.classList.add("hidden");
+  mistakeEnd.classList.add("hidden");
+  mistakeStart.classList.remove("hidden");
+  const n = mistakes.length;
+  if (n === 0) {
+    mistakeHint.textContent = "没有错题，继续去闯关吧！";
+    mistakeStartBtn.classList.add("hidden");
+    clearMistakesBtn.classList.add("hidden");
+  } else {
+    mistakeHint.textContent = "共有 " + n + " 道错题，来消灭它们吧！";
+    mistakeStartBtn.classList.remove("hidden");
+    clearMistakesBtn.classList.remove("hidden");
+  }
+}
+
+// 按错误次数加权随机抽取题目，每道错题每轮至多出现一次
+function buildMistakeQuestions() {
+  const pool = [];
+  mistakes.forEach(function (m) {
+    for (let i = 0; i < m.wrongCount; i++) pool.push(m);
+  });
+  const count = Math.min(10, mistakes.length);
+  const used = new Set();
+  const list = [];
+  while (list.length < count) {
+    const m = pool[Math.floor(Math.random() * pool.length)];
+    if (used.has(m.key)) continue;
+    used.add(m.key);
+    const wrong = makeWrongAnswers(m.answer, m.a, m.b);
+    list.push({ a: m.a, b: m.b, ans: m.answer, key: m.key, options: shuffle([m.answer].concat(wrong)) });
+  }
+  return list;
+}
+
+function startMistakeQuiz() {
+  mistakeStart.classList.add("hidden");
+  mistakeEnd.classList.add("hidden");
+  mistakePlay.classList.remove("hidden");
+  mQuestions = buildMistakeQuestions();
+  mIndex = 0;
+  mCorrect = 0;
+  renderMistakeQuestion();
+}
+
+function renderMistakeQuestion() {
+  mAnswered = false;
+  const q = mQuestions[mIndex];
+  mistakeIndexEl.textContent = "第 " + (mIndex + 1) + " / " + mQuestions.length + " 题";
+  mistakeScoreEl.textContent = "⭐ " + mCorrect;
+  mistakeQuestionEl.textContent = q.a + " × " + q.b + " = ？";
+  mistakeFeedbackEl.className = "quiz-feedback hidden";
+  mistakeFeedbackEl.textContent = "";
+  mistakeNextWrap.classList.add("hidden");
+  mistakeOptionsEl.innerHTML = "";
+
+  q.options.forEach(function (val) {
+    const btn = document.createElement("button");
+    btn.className = "option-btn";
+    btn.textContent = String(val);
+    btn.addEventListener("click", function () {
+      onMistakeAnswer(btn, val, q);
+    });
+    mistakeOptionsEl.appendChild(btn);
+  });
+}
+
+function onMistakeAnswer(btn, val, q) {
+  if (mAnswered) return;
+  mAnswered = true;
+
+  const buttons = mistakeOptionsEl.querySelectorAll(".option-btn");
+  buttons.forEach(function (b) {
+    b.classList.add("disabled");
+    const n = parseInt(b.textContent, 10);
+    if (n === q.ans) b.classList.add("correct");
+  });
+
+  const verse = VERSES.find(function (v) {
+    return (v.a === q.a && v.b === q.b && v.result === q.ans);
+  });
+
+  if (val === q.ans) {
+    mCorrect++;
+    playCorrect();
+    mistakeFeedbackEl.textContent = "✅ 答对啦！这道错题消灭了！";
+    mistakeFeedbackEl.className = "quiz-feedback good";
+    speak(q.a + " 乘 " + q.b + " 等于 " + q.ans + "。");
+    // 答对：从错题本移除
+    mistakes = mistakes.filter(function (m) { return m.key !== q.key; });
+    saveMistakes();
+    renderMistakeBadge();
+  } else {
+    playWrong();
+    btn.classList.add("wrong");
+    mistakeFeedbackEl.textContent = "❌ 没关系，" + q.a + " × " + q.b + " = " + q.ans + "（" + verse.cn + "）";
+    mistakeFeedbackEl.className = "quiz-feedback bad";
+    speak(q.a + " 乘 " + q.b + " 等于 " + q.ans + "，口诀是 " + verse.cn + "。");
+    // 答错：次数 +1，保留且后续出现概率更高
+    const idx = mistakes.findIndex(function (m) { return m.key === q.key; });
+    if (idx >= 0) {
+      mistakes[idx].wrongCount++;
+      mistakes[idx].lastWrongAt = Date.now();
+    }
+    saveMistakes();
+    renderMistakeBadge();
+  }
+
+  mistakeNextBtn.textContent = mIndex + 1 >= mQuestions.length ? "🏁 看成绩" : "下一题 ➡️";
+  mistakeNextWrap.classList.remove("hidden");
+}
+
+function showMistakeEnd() {
+  mistakePlay.classList.add("hidden");
+  mistakeEnd.classList.remove("hidden");
+  const total = mQuestions.length;
+  const remaining = mistakes.length;
+  const stars = total === 0 ? 0 : Math.round((mCorrect / total) * 3);
+
+  if (remaining === 0) {
+    mistakeEndEmojiEl.textContent = "🎉";
+    mistakeEndTitleEl.textContent = "错题全部消灭！";
+  } else if (mCorrect === total) {
+    mistakeEndEmojiEl.textContent = "🌟";
+    mistakeEndTitleEl.textContent = "真棒，全答对了！";
+  } else {
+    mistakeEndEmojiEl.textContent = "💪";
+    mistakeEndTitleEl.textContent = "继续加油！";
+  }
+  mistakeEndStarsEl.textContent = "⭐".repeat(stars) + "☆".repeat(3 - stars);
+  mistakeEndDetailEl.textContent = total + " 题答对 " + mCorrect + " 题，还剩 " + remaining + " 道错题";
+}
+
+mistakeStartBtn.addEventListener("click", function () {
+  playClick();
+  if (mistakes.length === 0) return;
+  startMistakeQuiz();
+});
+
+mistakeNextBtn.addEventListener("click", function () {
+  playClick();
+  mIndex++;
+  if (mIndex < mQuestions.length) {
+    renderMistakeQuestion();
+  } else {
+    showMistakeEnd();
+  }
+});
+
+mistakeAgainBtn.addEventListener("click", function () {
+  playClick();
+  if (mistakes.length === 0) {
+    renderMistakeStart();
+  } else {
+    startMistakeQuiz();
+  }
+});
+
+clearMistakesBtn.addEventListener("click", function () {
+  if (!confirm("确定要清空所有错题吗？")) return;
+  mistakes = [];
+  saveMistakes();
+  renderMistakeBadge();
+  renderMistakeStart();
+  playClick();
+});
+
 /* ---------------- 初始化 ---------------- */
 
 function init() {
@@ -518,6 +772,7 @@ function init() {
   renderSettingsUI();
   renderStarCount();
   renderStats();
+  renderMistakeBadge();
 }
 
 init();

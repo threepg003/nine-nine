@@ -18,6 +18,7 @@
     <nav class="tabs" id="tabs">
       <button class="tab-btn active" data-tab="learn" aria-label="学习口诀">📖 学口诀</button>
       <button class="tab-btn" data-tab="practice" aria-label="开始练习">🎯 来闯关</button>
+      <button class="tab-btn" data-tab="mistakes" aria-label="错误练习">❌ 错题练<span class="badge hidden" id="mistakeBadge">0</span></button>
       <button class="tab-btn" data-tab="settings" aria-label="设置">⚙️ 设置</button>
     </nav>
 
@@ -57,6 +58,37 @@
         <div class="end-stars" id="endStars"></div>
         <p class="end-detail" id="endDetail">10 题答对 10 题</p>
         <button class="big-btn" id="againBtn">🔁 再练一次</button>
+      </div>
+    </section>
+
+    <!-- ========== 错题练习 ========== -->
+    <section class="panel" id="panel-mistakes">
+      <div class="quiz-start" id="mistakeStart">
+        <div class="big-emoji">📝</div>
+        <p class="start-text" id="mistakeHint">没有错题，继续去闯关吧！</p>
+        <button class="big-btn" id="mistakeStartBtn">🚀 开始错题练习</button>
+        <button class="danger-btn" id="clearMistakesBtn">🗑️ 清空错题本</button>
+      </div>
+
+      <div class="quiz-play hidden" id="mistakePlay">
+        <div class="quiz-progress">
+          <span id="mistakeIndex">第 1 题</span>
+          <span id="mistakeScore">⭐ 0</span>
+        </div>
+        <div class="quiz-question" id="mistakeQuestion">7 × 8 = ？</div>
+        <div class="quiz-options" id="mistakeOptions"><!-- 选项由 JS 生成 --></div>
+        <div class="quiz-feedback hidden" id="mistakeFeedback"></div>
+        <div class="quiz-next hidden" id="mistakeNextWrap">
+          <button class="big-btn" id="mistakeNextBtn">下一题 ➡️</button>
+        </div>
+      </div>
+
+      <div class="quiz-end hidden" id="mistakeEnd">
+        <div class="big-emoji" id="mistakeEndEmoji">🎉</div>
+        <p class="end-title" id="mistakeEndTitle">太棒了！</p>
+        <div class="end-stars" id="mistakeEndStars"></div>
+        <p class="end-detail" id="mistakeEndDetail"></p>
+        <button class="big-btn" id="mistakeAgainBtn">🔁 再练一次</button>
       </div>
     </section>
 
