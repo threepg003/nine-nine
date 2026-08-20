@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <meta name="description" content="九九乘法记忆小站 —— 让二年级小学生轻松记住乘法口诀表">
+  <title>九九乘法记忆小站</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+
+    <header class="top-bar">
+      <h1 class="title">🌈 九九乘法小站</h1>
+      <div class="star-count" id="starCount" title="我的星星">⭐ <span id="starTotal">0</span></div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab-btn active" data-tab="learn" aria-label="学习口诀">📖 学口诀</button>
+      <button class="tab-btn" data-tab="practice" aria-label="开始练习">🎯 来闯关</button>
+      <button class="tab-btn" data-tab="settings" aria-label="设置">⚙️ 设置</button>
+    </nav>
+
+    <!-- ========== 学习模式 ========== -->
+    <section class="panel active" id="panel-learn">
+      <div class="filter-row" id="filterRow">
+        <button class="filter-btn active" data-num="all">全部</button>
+      </div>
+      <div class="hint">👆 点一下卡片，可以朗读口诀哦</div>
+      <div class="card-grid" id="cardGrid"><!-- 口诀卡片由 JS 生成 --></div>
+    </section>
+
+    <!-- ========== 练习模式 ========== -->
+    <section class="panel" id="panel-practice">
+      <div class="quiz-start" id="quizStart">
+        <div class="big-emoji">🎯</div>
+        <p class="start-text">准备好了吗？<br>我们来闯关啦！</p>
+        <button class="big-btn" id="startBtn">🚀 开始闯关</button>
+      </div>
+
+      <div class="quiz-play hidden" id="quizPlay">
+        <div class="quiz-progress">
+          <span id="quizIndex">第 1 题</span>
+          <span id="quizScore">⭐ 0</span>
+        </div>
+        <div class="quiz-question" id="quizQuestion">3 × 7 = ？</div>
+        <div class="quiz-options" id="quizOptions"><!-- 选项由 JS 生成 --></div>
+        <div class="quiz-feedback hidden" id="quizFeedback"></div>
+        <div class="quiz-next hidden" id="quizNextWrap">
+          <button class="big-btn" id="nextBtn">下一题 ➡️</button>
+        </div>
+      </div>
+
+      <div class="quiz-end hidden" id="quizEnd">
+        <div class="big-emoji" id="endEmoji">🌟</div>
+        <p class="end-title" id="endTitle">太棒了！</p>
+        <div class="end-stars" id="endStars"></div>
+        <p class="end-detail" id="endDetail">10 题答对 10 题</p>
+        <button class="big-btn" id="againBtn">🔁 再练一次</button>
+      </div>
+    </section>
+
+    <!-- ========== 设置模式 ========== -->
+    <section class="panel" id="panel-settings">
+      <h2 class="section-title">🔊 声音</h2>
+      <div class="setting-row">
+        <label class="switch-label">
+          <span>音效</span>
+          <span class="switch">
+            <input type="checkbox" id="soundToggle" checked>
+            <span class="slider"></span>
+          </span>
+        </label>
+        <label class="switch-label">
+          <span>语音朗读</span>
+          <span class="switch">
+            <input type="checkbox" id="voiceToggle" checked>
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <h2 class="section-title">🎲 出题范围</h2>
+      <div class="range-row" id="rangeRow"><!-- 1-9 勾选由 JS 生成 --></div>
+
+      <h2 class="section-title">📋 每轮题数</h2>
+      <div class="num-row" id="numRow"><!-- 5/10/15/20 由 JS 生成 --></div>
+
+      <h2 class="section-title">🏆 我的成绩</h2>
+      <div class="stats-box" id="statsBox"><!-- 统计由 JS 生成 --></div>
+
+      <button class="danger-btn" id="resetBtn">🗑️ 重置进度</button>
+    </section>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
